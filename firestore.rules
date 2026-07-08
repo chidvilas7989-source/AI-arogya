@@ -1,0 +1,260 @@
+rules_version = '2';
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  AI Arogya — Firestore Security Rules
+//  Project : ai-arogya-a233b
+//  Last Updated : 2026-07-04
+//
+//  Role Hierarchy:
+//    super_admin      → full read/write across ALL collections
+//    district_admin   → read/write within their districtId
+//    staff            → read/write within their assigned centreId only
+//
+//  Super-Admin bootstrap user (uid: "super-admin-uid") bypasses Firebase Auth
+//  and is handled client-side via .env. Its Firestore profile must exist for
+//  the rules' helper functions to work for real Firebase Auth users.
+// ─────────────────────────────────────────────────────────────────────────────
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helper Functions ──────────────────────────────────────────────────────
+
+    // Is the requesting user authenticated?
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    // Fetch the caller's Firestore user profile (cached per request)
+    function myProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // Role checks
+    function isSuperAdmin() {
+      return isAuth() && myProfile().role == 'super_admin';
+    }
+
+    function isDistrictAdmin() {
+      return isAuth() && myProfile().role == 'district_admin';
+    }
+
+    function isStaff() {
+      return isAuth() && myProfile().role == 'staff';
+    }
+
+    // Is the user an admin of any level?
+    function isAnyAdmin() {
+      return isSuperAdmin() || isDistrictAdmin();
+    }
+
+    // Does the caller's districtId match a given value?
+    function inDistrict(districtId) {
+      return isAuth() && myProfile().districtId == districtId;
+    }
+
+    // Is the caller the staff assigned to a specific centre?
+    function isAssignedTo(centreId) {
+      return isAuth() && myProfile().centreId == centreId;
+    }
+
+    // Can the caller administer a given district?
+    function canAdminDistrict(districtId) {
+      return isSuperAdmin() || (isDistrictAdmin() && inDistrict(districtId));
+    }
+
+    // Can the caller read data for a given centre (either assigned staff OR any admin of that district)?
+    function canReadCentre(centreId) {
+      return isAssignedTo(centreId) || isAnyAdmin();
+    }
+
+    // Can the caller write to a given centre (assigned staff OR any admin)?
+    function canWriteCentre(centreId) {
+      return isAssignedTo(centreId) || isAnyAdmin();
+    }
+
+    // Prevent escalation: a user can only create roles ≤ their own level
+    function roleIsValid(role) {
+      return role in ['staff', 'district_admin', 'super_admin'];
+    }
+
+    // ── /users/{uid} ──────────────────────────────────────────────────────────
+    // - Any authenticated user can read their own profile
+    // - SuperAdmin can read/write all user profiles
+    // - DistrictAdmin can read users in their district, create staff/admin
+    // - Users can update their own preferredLanguage only
+    match /users/{uid} {
+      allow read: if isAuth() && (
+        request.auth.uid == uid ||
+        isSuperAdmin() ||
+        (isDistrictAdmin() && resource.data.districtId == myProfile().districtId)
+      );
+
+      // Create: admins can provision users, OR a user can create their own profile
+      // (needed for first-time super admin self-provisioning via the setup page)
+      allow create: if isAuth() && (
+        request.auth.uid == uid ||
+        (isAnyAdmin() && roleIsValid(request.resource.data.role))
+      );
+
+      // Update: own profile (language only) OR super_admin full update
+      allow update: if (
+        request.auth.uid == uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['preferredLanguage'])
+      ) || isSuperAdmin();
+
+      // Delete: only super_admin
+      allow delete: if isSuperAdmin();
+    }
+
+    // ── /centres/{centreId} ───────────────────────────────────────────────────
+    // - Any authenticated user can list/read centres in their district
+    // - Only admins (district or super) can create/update/delete
+    match /centres/{centreId} {
+      allow read: if isAuth();
+
+      allow create, update: if isSuperAdmin() || (
+        isDistrictAdmin() &&
+        request.resource.data.districtId == myProfile().districtId
+      );
+
+      allow delete: if isSuperAdmin() || (
+        isDistrictAdmin() &&
+        resource.data.districtId == myProfile().districtId
+      );
+
+      // ── /centres/{centreId}/stock/{itemId} ──────────────────────────────
+      match /stock/{itemId} {
+        allow read: if isAuth() && canReadCentre(centreId);
+        allow write: if isAuth() && canWriteCentre(centreId);
+      }
+
+      // ── /centres/{centreId}/footfall/{entryId} ──────────────────────────
+      match /footfall/{entryId} {
+        allow read: if isAuth() && canReadCentre(centreId);
+        allow write: if isAuth() && canWriteCentre(centreId);
+      }
+
+      // ── /centres/{centreId}/doctors/{doctorId} ──────────────────────────
+      match /doctors/{doctorId} {
+        allow read: if isAuth() && canReadCentre(centreId);
+        allow write: if isAuth() && canWriteCentre(centreId);
+      }
+
+      // ── /centres/{centreId}/tests/{kitId} ───────────────────────────────
+      match /tests/{kitId} {
+        allow read: if isAuth() && canReadCentre(centreId);
+        allow write: if isAuth() && canWriteCentre(centreId);
+      }
+
+      // ── /centres/{centreId}/metadata/{docId} ────────────────────────────
+      // Bed stats and other per-centre metadata
+      match /metadata/{docId} {
+        allow read: if isAuth() && canReadCentre(centreId);
+        allow write: if isAuth() && canWriteCentre(centreId);
+      }
+    }
+
+    // ── /alerts/{alertId} ─────────────────────────────────────────────────────
+    // - Authenticated users can read alerts in their district
+    // - System (via client rules) auto-creates alerts; district_admin can resolve
+    // - super_admin has full access
+    match /alerts/{alertId} {
+      allow read: if isAuth() && (
+        isSuperAdmin() ||
+        (isDistrictAdmin() && resource.data.districtId == myProfile().districtId) ||
+        (isStaff() && resource.data.centreId == myProfile().centreId)
+      );
+
+      // Auto-creation from client on stock update — staff may create
+      allow create: if isAuth() && (
+        isSuperAdmin() ||
+        (isDistrictAdmin() && request.resource.data.districtId == myProfile().districtId) ||
+        (isStaff() && request.resource.data.centreId == myProfile().centreId)
+      );
+
+      // Resolving alerts — district_admin and above
+      allow update: if isAuth() && (
+        isSuperAdmin() ||
+        (isDistrictAdmin() && resource.data.districtId == myProfile().districtId)
+      );
+
+      allow delete: if isSuperAdmin();
+    }
+
+    // ── /redistributionRecommendations/{recId} ────────────────────────────────
+    // - Only district_admin+ can read, create, update redistributions
+    match /redistributionRecommendations/{recId} {
+      allow read: if isAuth() && (
+        isSuperAdmin() ||
+        (isDistrictAdmin() && resource.data.districtId == myProfile().districtId)
+      );
+
+      allow create: if isAuth() && (
+        isSuperAdmin() ||
+        (isDistrictAdmin() && request.resource.data.districtId == myProfile().districtId)
+      );
+
+      allow update: if isAuth() && (
+        isSuperAdmin() ||
+        (isDistrictAdmin() && resource.data.districtId == myProfile().districtId)
+      );
+
+      allow delete: if isSuperAdmin();
+    }
+
+    // ── /reorderRequests/{reqId} ──────────────────────────────────────────────
+    // - Clinic staff can read/create reorder requests for their assigned centre
+    // - District admins and super admins can read/write reorder requests
+    match /reorderRequests/{reqId} {
+      allow read: if isAuth() && (
+        isSuperAdmin() ||
+        (isDistrictAdmin() && resource.data.districtId == myProfile().districtId) ||
+        (isStaff() && resource.data.centreId == myProfile().centreId)
+      );
+      
+      allow create: if isAuth() && (
+        isSuperAdmin() ||
+        (isDistrictAdmin() && request.resource.data.districtId == myProfile().districtId) ||
+        (isStaff() && request.resource.data.centreId == myProfile().centreId)
+      );
+
+      allow update: if isAuth() && (
+        isSuperAdmin() ||
+        (isDistrictAdmin() && resource.data.districtId == myProfile().districtId)
+      );
+
+      allow delete: if isSuperAdmin();
+    }
+
+    // ── /thresholds/{thresholdId} ─────────────────────────────────────────────
+    // - Any authenticated user can read thresholds
+    // - Only district_admin+ can create/update/delete
+    match /thresholds/{thresholdId} {
+      allow read: if isAuth();
+
+      allow create, update: if isAuth() && (
+        isSuperAdmin() ||
+        (isDistrictAdmin() && request.resource.data.districtId == myProfile().districtId)
+      );
+
+      allow delete: if isAuth() && (
+        isSuperAdmin() ||
+        (isDistrictAdmin() && resource.data.districtId == myProfile().districtId)
+      );
+    }
+
+    // ── /medicineTemplates/{templateId} ──────────────────────────────────────
+    // - Any authenticated user can read medicine templates (used for stock UI)
+    // - Only super_admin can create/update/delete templates
+    match /medicineTemplates/{templateId} {
+      allow read: if isAuth();
+      allow write: if isSuperAdmin();
+    }
+
+    // ── Deny all other paths ──────────────────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI Arogya — First-Time Setup</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(135deg, #0f2d6b 0%, #00a896 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 40px;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+    h1 { color: #0f2d6b; font-size: 1.5rem; margin-bottom: 6px; }
+    p.sub { color: #64748b; font-size: 0.875rem; margin-bottom: 28px; }
+    .field { margin-bottom: 16px; }
+    label { display: block; font-size: 0.8rem; font-weight: 600; color: #374151; margin-bottom: 6px; }
+    input {
+      width: 100%; padding: 10px 14px; border: 1.5px solid #e2e8f0;
+      border-radius: 8px; font-size: 0.9rem; outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus { border-color: #00a896; }
+    button {
+      width: 100%; padding: 13px; background: linear-gradient(135deg, #0f2d6b, #00a896);
+      color: white; border: none; border-radius: 10px; font-size: 1rem;
+      font-weight: 700; cursor: pointer; margin-top: 8px;
+      transition: opacity 0.2s;
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .log {
+      margin-top: 20px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 14px;
+      font-size: 0.8rem;
+      font-family: monospace;
+      line-height: 1.7;
+      max-height: 200px;
+      overflow-y: auto;
+      color: #334155;
+    }
+    .log .ok  { color: #16a34a; font-weight: 700; }
+    .log .err { color: #dc2626; font-weight: 700; }
+    .log .info { color: #2563eb; }
+    .warn { background: #fef9c3; border: 1px solid #fde047; border-radius: 8px; padding: 12px; font-size: 0.8rem; color: #713f12; margin-bottom: 20px; }
+    .success-box { background: #f0fdf4; border: 2px solid #22c55e; border-radius: 12px; padding: 20px; text-align: center; }
+    .success-box h2 { color: #15803d; margin-bottom: 8px; }
+    .success-box p { color: #166534; font-size: 0.875rem; }
+    .cred { background: #e0f2fe; border-radius: 8px; padding: 12px; margin-top: 12px; font-family: monospace; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🏥 AI Arogya Setup</h1>
+    <p class="sub">First-time super admin account provisioning</p>
+
+    <div class="warn">
+      ⚠️ Run this page <strong>only once</strong> to create the super admin account.
+      After setup is complete, delete or restrict access to this file.
+    </div>
+
+    <div id="form-area">
+      <div class="field">
+        <label>Admin Email</label>
+        <input type="email" id="email" value="admin@aiarogya.com" />
+      </div>
+      <div class="field">
+        <label>Admin Password</label>
+        <input type="password" id="password" value="aiarogyahealth$y$tem11" />
+      </div>
+      <div class="field">
+        <label>Admin Name</label>
+        <input type="text" id="name" value="System Administrator" />
+      </div>
+      <div class="field">
+        <label>District ID</label>
+        <input type="text" id="district" value="district-chittoor" />
+      </div>
+      <button id="btn" onclick="runSetup()">🚀 Create Super Admin Account</button>
+    </div>
+
+    <div id="log" class="log" style="display:none"></div>
+    <div id="success" style="display:none"></div>
+  </div>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+    import { getAuth, createUserWithEmailAndPassword } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+    import { getFirestore, doc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey:            "AIzaSyDdPq8rTuOAoaB4LeA5U03RQP5a0xqgYYQ",
+      authDomain:        "ai-arogya-a233b.firebaseapp.com",
+      projectId:         "ai-arogya-a233b",
+      storageBucket:     "ai-arogya-a233b.firebasestorage.app",
+      messagingSenderId: "574941475498",
+      appId:             "1:574941475498:web:aeb2258a883d50d93516d3",
+    };
+
+    const app  = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db   = getFirestore(app);
+
+    const logEl   = document.getElementById('log');
+    const btnEl   = document.getElementById('btn');
+    const successEl = document.getElementById('success');
+
+    function log(msg, type = 'info') {
+      logEl.style.display = 'block';
+      logEl.innerHTML += `<div class="${type}">${msg}</div>`;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    window.runSetup = async function() {
+      const email    = document.getElementById('email').value.trim().toLowerCase();
+      const password = document.getElementById('password').value.trim();
+      const name     = document.getElementById('name').value.trim();
+      const district = document.getElementById('district').value.trim();
+
+      if (!email || !password || !name || !district) {
+        log('❌ All fields are required.', 'err');
+        return;
+      }
+
+      btnEl.disabled = true;
+      log('→ Starting super admin provisioning...', 'info');
+
+      try {
+        // Step 1: Create Firebase Auth account
+        log('→ Creating Firebase Authentication account...', 'info');
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        const uid  = cred.user.uid;
+        log(`✅ Auth account created! UID: ${uid}`, 'ok');
+
+        // Step 2: Write Firestore profile
+        log('→ Writing Firestore user profile...', 'info');
+        await setDoc(doc(db, 'users', uid), {
+          email,
+          name,
+          role: 'super_admin',
+          centreId: null,
+          districtId: district,
+          preferredLanguage: 'en',
+          createdAt: serverTimestamp(),
+        });
+        log('✅ Firestore profile written!', 'ok');
+
+        // Step 3: Show success
+        document.getElementById('form-area').style.display = 'none';
+        successEl.style.display = 'block';
+        successEl.innerHTML = `
+          <div class="success-box">
+            <h2>✅ Setup Complete!</h2>
+            <p>Super admin account has been provisioned successfully.</p>
+            <div class="cred">
+              Email: ${email}<br/>
+              UID: ${uid}
+            </div>
+            <p style="margin-top:14px; font-size:0.8rem; color:#374151;">
+              You can now <a href="https://ai-arogya-a233b.web.app/login" style="color:#0f2d6b; font-weight:700;">log in to AI Arogya</a> with the credentials above.
+            </p>
+          </div>
+        `;
+        log('🎉 All done! You can now log in.', 'ok');
+
+      } catch (err) {
+        if (err.code === 'auth/email-already-in-use') {
+          log(`⚠️ Auth account already exists for ${email}. Trying to write Firestore profile only...`, 'info');
+          log('ℹ️ To fix: delete the existing account from Firebase Console → Authentication → Users, then re-run setup.', 'info');
+        } else {
+          log(`❌ Error (${err.code}): ${err.message}`, 'err');
+        }
+        btnEl.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>

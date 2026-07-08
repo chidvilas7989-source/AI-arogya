@@ -1,0 +1,90 @@
+{
+  "nav": {
+    "dashboard": "Overview Dashboard",
+    "stock": "Medicine Supply Ledger",
+    "footfall": "Patient Daily Registry",
+    "beds": "Ward Bed Occupancy",
+    "doctors": "Doctor Shift Verification",
+    "tests": "Diagnostic Reagents",
+    "alerts": "Facility Alert Board",
+    "dispense": "Dispense & Supply",
+    "adminDashboard": "District Geospatial Map",
+    "adminCentres": "CRUD Centre Registry",
+    "adminStaff": "Staff Provisioning",
+    "adminAlerts": "District Triage Station",
+    "adminForecasts": "AI Supply Forecasts",
+    "adminRedistribution": "Supply Balancing",
+    "adminThresholds": "Reorder Levels config",
+    "adminReports": "Compile CSV Reports",
+    "superadmin": "Audit Logging Terminal"
+  },
+  "landing": {
+    "title": "AI Arogya",
+    "subtitle": "AI-Driven Supply Optimization & Patient Forecasting for Public Health Centers",
+    "pitch": "Empowering rural primary clinics with voice-assisted quick-logging and automated district-wide surplus sharing.",
+    "getStarted": "Launch Management Portal",
+    "demoCredentials": "Hackathon Demo Gateways"
+  },
+  "stock": {
+    "title": "Medicine Supply Ledger",
+    "voicePrompt": "Press button to speak command (e.g. 'Add 500 Paracetamol' or 'Set Amoxicillin to 1200')",
+    "voiceError": "Could not recognize audio format. Try speaking slower.",
+    "voiceSuccess": "Recognized & parsed instruction: ",
+    "name": "Medicine Name",
+    "quantity": "In-Stock Quantity",
+    "unit": "Dosage Unit",
+    "reorderLevel": "Threshold Limit",
+    "status": "Safety Status",
+    "lastUpdated": "Sync Timestamp",
+    "updatedBy": "Updated By",
+    "actions": "Action Items",
+    "save": "Commit Changes",
+    "voicePlaceholder": "Voice ledger instructions captured here..."
+  },
+  "beds": {
+    "title": "Ward Occupancy Update",
+    "general": "General Ward Beds",
+    "icu": "ICU Isolation Beds",
+    "maternity": "Maternity Ward Beds",
+    "occupied": "Occupied Beds",
+    "total": "Total Bed Allotment"
+  },
+  "doctors": {
+    "title": "Doctor Shifts & Biometric Checklist",
+    "name": "Physician Name",
+    "specialty": "Specialized Department",
+    "status": "Shift Attendance",
+    "checkin": "Punch In (Shift Start)",
+    "checkout": "Punch Out (Shift End)",
+    "present": "Active on Duty",
+    "absent": "Off Duty"
+  },
+  "tests": {
+    "title": "Diagnostic Reagents Checklist",
+    "name": "Diagnostic Assay Kit Name",
+    "available": "Available Kits Count",
+    "reorder": "Minimum Reorder Target"
+  },
+  "alerts": {
+    "title": "Active Local Incidents Board",
+    "id": "Incident Ref",
+    "type": "Trigger Type",
+    "message": "Incident Diagnostics Summary",
+    "severity": "Severity Tier",
+    "created": "Trigger Time",
+    "resolved": "Status",
+    "resolve": "Resolve Incident"
+  },
+  "admin": {
+    "dashboard": "District Operations Overlay Map",
+    "centresCount": "Monitored Centres",
+    "activeAlerts": "Unresolved Incidents",
+    "forecast": "Estimated Days-to-Stockout Projection",
+    "approve": "Approve Transfer",
+    "reject": "Reject Transfer",
+    "forecastTitle": "AI Days-to-Stockout Prediction Charts",
+    "daysToStockout": "Estimated Runout Days",
+    "redistributionTitle": "Inter-Center Resource Rebalancing",
+    "noRecs": "No supply deficits predicted within the upcoming 7-day period."
+  }
+}
